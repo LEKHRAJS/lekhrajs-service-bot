@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Server Chatbot — Library & Search</title>
+
+  <!-- Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --accent1:#4facfe;
+      --accent2:#00f2fe;
+      --bg1:#ffffff;
+      --bg2:#f5f7fb;
+      --muted:#8b8b8b;
+      --card-shadow: 0 10px 30px rgba(15,25,40,0.12);
+    }
+    html,body{height:100%;margin:0;font-family:"Poppins",sans-serif;background:linear-gradient(135deg,var(--bg1),#e9eaf0,#111);color:#111;}
+    .app {
+      width: 95%;
+      max-width: 1200px;
+      height: 92vh;
+      margin: 3vh auto;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    /* Sidebar (Library) */
+    .sidebar {
+      background: rgba(255,255,255,0.95);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: var(--card-shadow);
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+    .sidebar .top {
+      display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;
+    }
+    .sidebar h3{margin:0;font-size:18px;}
+    .new-chat-btn{
+      background:linear-gradient(135deg,var(--accent1),var(--accent2));
+      color:#fff;border:none;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600;
+    }
+    .sidebar .search {
+      display:flex;gap:8px;margin:8px 0;
+    }
+    .sidebar input[type="search"]{
+      flex:1;padding:8px;border-radius:10px;border:1px solid #e6e9ef;background:#fff;
+    }
+    .chat-list {
+      margin-top:8px;overflow:auto;padding-right:6px;
+    }
+    .chat-item{
+      display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;
+      transition:background .15s; margin-bottom:6px;
+    }
+    .chat-item:hover{background:#f1f7ff;}
+    .chat-item.active{background:linear-gradient(90deg, rgba(79,172,254,0.12), rgba(0,242,254,0.08));}
+    .chat-item .meta{flex:1;display:flex;flex-direction:column;}
+    .chat-item .title{font-weight:600;}
+    .chat-item .sub{font-size:12px;color:var(--muted);}
+
+    .chat-item .actions{display:flex;gap:6px;}
+    .icon-btn{border:none;background:transparent;cursor:pointer;color:var(--muted);padding:6px;border-radius:8px;}
+    .icon-btn:hover{background:#eef6ff;color:var(--accent1);}
+
+    /* Main panel */
+    .panel {
+      display:flex;flex-direction:column;background:rgba(255,255,255,0.97);border-radius:14px;padding:0;box-shadow:var(--card-shadow);overflow:hidden;
+    }
+
+    .panel .header {
+      display:flex;align-items:center;justify-content:space-between;padding:18px 20px;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#fff;
+    }
+    .brand {display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;}
+    .brand .logo{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;font-size:20px;}
+    .menu {
+      position:relative;
+    }
+    .menu button{background:rgba(255,255,255,0.15);border:none;color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer;}
+    .menu-list{
+      position:absolute;right:0;top:44px;background:#fff;border-radius:10px;box-shadow:0 6px 22px rgba(0,0,0,0.12);overflow:hidden;display:none;min-width:220px;z-index:40;
+    }
+    .menu-list.show{display:block;}
+    .menu-list button{display:block;width:100%;border:none;padding:12px 14px;background:transparent;text-align:left;cursor:pointer;}
+    .menu-list button:hover{background:#f5f7fb;}
+
+    /* Chat window */
+    .chat-window{flex:1;padding:22px;display:flex;flex-direction:column;gap:14px;overflow:hidden;}
+    .messages {flex:1;overflow:auto;padding-right:8px;display:flex;flex-direction:column;gap:12px;}
+    .message-row {display:flex;gap:12px;align-items:flex-end;max-width:82%;}
+    .message-row.user {margin-left:auto;flex-direction:row-reverse;}
+    .avatar{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;}
+    .avatar.user{background:linear-gradient(135deg,var(--accent1),var(--accent2));}
+    .avatar.bot{background:#333;}
+    .bubble {padding:14px 18px;border-radius:14px;box-shadow:0 4px 18px rgba(15,25,40,0.06);line-height:1.45;}
+    .bubble.user{background:linear-gradient(135deg,var(--accent1),var(--accent2));color:#fff;border-bottom-right-radius:6px;}
+    .bubble.bot{background:#f6f8fb;color:#111;border-bottom-left-radius:6px;}
+    .meta-row{display:flex;flex-direction:column;gap:6px;}
+    .time{font-size:12px;color:var(--muted);}
+
+    /* typing indicator */
+    .typing {display:flex;gap:6px;align-items:center;}
+    .dot{width:8px;height:8px;border-radius:50%;background:#bbb;animation:blink 1.2s infinite;}
+    .dot:nth-child(2){animation-delay:.15s}.dot:nth-child(3){animation-delay:.3s}
+    @keyframes blink{0%,80%,100%{transform:scale(.7);opacity:.25}40%{transform:scale(1);opacity:1}}
+
+    /* input area */
+    .composer{padding:14px;border-top:1px solid #eef2f8;display:flex;gap:12px;align-items:center;background:linear-gradient(0deg,rgba(255,255,255,0.95),rgba(255,255,255,0.95));}
+    .composer input[type="text"]{flex:1;padding:12px 14px;border-radius:12px;border:1px solid #e6e9ef;background:#fff;font-size:14px;}
+    .composer button.send{background:linear-gradient(135deg,var(--accent1),var(--accent2));border:none;color:#fff;padding:10px 18px;border-radius:12px;font-weight:600;cursor:pointer;}
+    .composer .tools{display:flex;gap:8px}
+
+    /* footer quick tips */
+    .footer {
+      display:flex;align-items:center;justify-content:space-between;padding:10px 18px;border-top:1px solid #f0f3f8;font-size:13px;color:var(--muted);
+    }
+
+    /* small screens */
+    @media (max-width:900px){
+      .app{grid-template-columns:1fr;grid-auto-rows:auto;gap:12px;padding:12px}
+      .sidebar{order:2;height:260px}
+      .panel{order:1;height:calc(100vh - 360px)}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar / Library -->
+    <aside class="sidebar" id="sidebar">
+      <div class="top">
+        <h3>Conversations</h3>
+        <button class="new-chat-btn" id="btnNewChat">+ New</button>
+      </div>
+
+      <div class="search">
+        <input id="sidebarSearch" type="search" placeholder="Search conversations..." />
+        <button class="icon-btn" title="Refresh" id="btnRefresh">↺</button>
+      </div>
+
+      <div class="chat-list" id="chatList" aria-live="polite">
+        <!-- Chat items -->
+      </div>
+      <div style="margin-top:auto;font-size:13px;color:var(--muted);padding-top:10px">
+        Tip: Click a conversation to load it. Use menu (top-right) for actions.
+      </div>
+    </aside>
+
+    <!-- Main panel -->
+    <section class="panel">
+      <div class="header">
+        <div class="brand">
+          <div class="logo" style="width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center">SC</div>
+          <div>
+            <div style="font-weight:700">Server Chatbot</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.9);margin-top:4px">Secure assistant • Local library</div>
+          </div>
+        </div>
+
+        <div class="menu">
+          <button id="menuBtn">☰ Menu ▾</button>
+          <div class="menu-list" id="menuList" role="menu">
+            <button style="background-color: #111;" id="menuNew">New Chat</button>
+            <button style="background-color: #111;" id="menuSearch">Search Current Chat</button>
+            <button style="background-color: #111;" id="menuToggleLibrary">Toggle Library</button>
+            <button style="background-color: #111;"  id="menuExportAll">Export All</button>
+            <button style="background-color: #111;" id="menuClearAll">Clear All (Local)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chat-window">
+        <div class="messages" id="messages" aria-live="polite">
+          <!-- messages appear here -->
+        </div>
+
+        <div class="composer">
+          <input id="composerInput" type="text" placeholder="Type your message and press Enter or Send..." autocomplete="off" />
+          <div class="tools">
+            <button class="icon-btn" id="btnSearchMsg" title="Search in chat">🔎</button>
+            <button class="icon-btn" id="btnExportChat" title="Export this chat">⬇️</button>
+            <button class="send" id="btnSend">Send</button>
+          </div>
+        </div>
+
+        <div class="footer">
+          <div id="chatMeta">No chat selected</div>
+          <div>Tip: Use <strong>New</strong> to start another conversation</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+  /* --------------------------------------------------------------
+     Configuration (replace API_KEY with your key)
+     -------------------------------------------------------------- */
+  const API_KEY = "AIzaSyBxxLAIqSAHxxMz4h6PbLsAEq7cyYpxKWs"; // <-- REPLACE with real key
+  const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+
+  /* --------------------------------------------------------------
+     Local storage schema:
+     localStorage key: "sc_chats" -> array of chat objects:
+     { id, title, createdAt, updatedAt, messages: [ {id, sender: 'user'|'bot', text, time} ] }
+     -------------------------------------------------------------- */
+
+  // DOM references
+  const chatListEl = document.getElementById('chatList');
+  const messagesEl = document.getElementById('messages');
+  const composer = document.getElementById('composerInput');
+  const btnSend = document.getElementById('btnSend');
+  const btnNewChat = document.getElementById('btnNewChat');
+  const sidebarSearch = document.getElementById('sidebarSearch');
+  const btnRefresh = document.getElementById('btnRefresh');
+  const menuBtn = document.getElementById('menuBtn');
+  const menuList = document.getElementById('menuList');
+  const menuNew = document.getElementById('menuNew');
+  const menuSearch = document.getElementById('menuSearch');
+  const menuToggleLibrary = document.getElementById('menuToggleLibrary');
+  const menuExportAll = document.getElementById('menuExportAll');
+  const menuClearAll = document.getElementById('menuClearAll');
+  const btnSearchMsg = document.getElementById('btnSearchMsg');
+  const btnExportChat = document.getElementById('btnExportChat');
+  const btnRefreshList = document.getElementById('btnRefresh');
+
+  let chats = [];            // loaded from localStorage
+  let currentChatId = null;  // id of selected chat
+
+  // helper: safe id
+  function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2,10); }
+  function nowTime(){ return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+  function nowISO(){ return new Date().toISOString(); }
+  function escapeHtml(s){
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+  }
+
+  // load chats from storage
+  function loadChats(){
+    try {
+      chats = JSON.parse(localStorage.getItem('sc_chats') || '[]');
+    } catch(e){
+      chats = [];
+    }
+  }
+
+  // save chats
+  function saveChats(){
+    localStorage.setItem('sc_chats', JSON.stringify(chats));
+  }
+
+  // render sidebar list
+  function renderChatList(filter=''){
+    chatListEl.innerHTML = '';
+    const list = chats.slice().sort((a,b)=> new Date(b.updatedAt) - new Date(a.updatedAt));
+    for(const c of list){
+      if(filter && !((c.title||'').toLowerCase().includes(filter.toLowerCase()) || (c.lastSnippet||'').toLowerCase().includes(filter.toLowerCase()))) continue;
+      const item = document.createElement('div');
+      item.className = 'chat-item' + (c.id === currentChatId ? ' active' : '');
+      item.dataset.id = c.id;
+      item.innerHTML = `
+        <div class="meta">
+          <div class="title">${escapeHtml(c.title || 'Untitled Chat')}</div>
+          <div class="sub">${new Date(c.updatedAt).toLocaleString()}</div>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" title="Rename" data-action="rename">✏️</button>
+          <button class="icon-btn" title="Delete" data-action="delete">🗑️</button>
+        </div>
+      `;
+      // click load
+      item.addEventListener('click', (e)=>{
+        if(e.target && e.target.dataset && e.target.dataset.action) return; // skip action buttons
+        loadChat(c.id);
+      });
+      // actions
+      const renameBtn = item.querySelector('[data-action="rename"]');
+      const deleteBtn = item.querySelector('[data-action="delete"]');
+      renameBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); renameChat(c.id); });
+      deleteBtn.addEventListener('click', (ev)=>{ ev.stopPropagation(); deleteChat(c.id); });
+      chatListEl.appendChild(item);
+    }
+    if(!list.length){
+      chatListEl.innerHTML = '<div style="color:var(--muted);padding:12px">No conversations yet. Click "New" to start.</div>';
+    }
+  }
+
+  // create chat
+  function createNewChat(initialMessage=''){
+    const id = uid('chat');
+    const title = initialMessage ? initialMessage.slice(0,45) : 'Untitled Chat';
+    const chat = { id, title, createdAt: nowISO(), updatedAt: nowISO(), messages: [], lastSnippet: '' };
+    if(initialMessage){
+      chat.messages.push({ id: uid('m'), sender:'user', text: initialMessage, time: nowTime() });
+      chat.lastSnippet = initialMessage.slice(0,120);
+    }
+    chats.push(chat);
+    saveChats();
+    renderChatList();
+    loadChat(id);
+    return id;
+  }
+
+  // load chat into main window
+  function loadChat(id){
+    const chat = chats.find(x=>x.id===id);
+    if(!chat) return;
+    currentChatId = id;
+    document.getElementById('chatMeta').textContent = `${chat.title} • ${new Date(chat.createdAt).toLocaleString()}`;
+    renderChatList(sidebarSearch.value.trim());
+    renderMessages(chat);
+  }
+
+  // render messages for a chat
+  function renderMessages(chat){
+    messagesEl.innerHTML = '';
+    for(const m of chat.messages){
+      appendMessageToDOM(m.sender, m.text, m.time);
+    }
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // append single message element to DOM
+  function appendMessageToDOM(sender, text, time){
+    const row = document.createElement('div');
+    row.className = 'message-row ' + (sender === 'user' ? 'user' : 'bot');
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar ' + (sender==='user' ? 'user' : 'bot');
+    avatar.textContent = sender==='user' ? 'U' : 'B';
+    const meta = document.createElement('div');
+    meta.className = 'meta-row';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble ' + (sender === 'user' ? 'user' : 'bot');
+    bubble.innerHTML = escapeHtml(text).replace(/\n/g,'<br/>');
+    const timeEl = document.createElement('span');
+    timeEl.className = 'time';
+    timeEl.textContent = time || '';
+    meta.appendChild(bubble);
+    meta.appendChild(timeEl);
+    row.appendChild(avatar);
+    row.appendChild(meta);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  // save message to current chat
+  function saveMessageToCurrent(sender, text){
+    const chat = chats.find(x=>x.id===currentChatId);
+    if(!chat) return;
+    const m = { id: uid('m'), sender, text, time: nowTime() };
+    chat.messages.push(m);
+    chat.updatedAt = nowISO();
+    chat.lastSnippet = text.slice(0,120);
+    saveChats();
+    renderChatList(sidebarSearch.value.trim());
+  }
+
+  // rename chat
+  function renameChat(id){
+    const chat = chats.find(x=>x.id===id);
+    if(!chat) return;
+    const newName = prompt('Rename conversation', chat.title || '');
+    if(newName !== null){
+      chat.title = newName.trim() || 'Untitled Chat';
+      chat.updatedAt = nowISO();
+      saveChats();
+      renderChatList(sidebarSearch.value.trim());
+      if(currentChatId === id) document.getElementById('chatMeta').textContent = `${chat.title} • ${new Date(chat.createdAt).toLocaleString()}`;
+    }
+  }
+
+  // delete chat
+  function deleteChat(id){
+    if(!confirm('Delete this conversation? This cannot be undone.')) return;
+    chats = chats.filter(x=>x.id!==id);
+    if(currentChatId === id) {
+      currentChatId = null;
+      messagesEl.innerHTML = '';
+      document.getElementById('chatMeta').textContent = 'No chat selected';
+    }
+    saveChats(); renderChatList(sidebarSearch.value.trim());
+  }
+
+  // export single chat
+  function exportChat(id){
+    const chat = chats.find(x=>x.id===id);
+    if(!chat) return alert('No chat to export.');
+    let content = `Server Chatbot — Conversation Export\nTitle: ${chat.title}\nCreated: ${new Date(chat.createdAt).toLocaleString()}\n\n`;
+    for(const m of chat.messages){
+      content += `[${m.time}] ${m.sender.toUpperCase()}: ${m.text}\n`;
+    }
+    const blob = new Blob([content], { type: 'text/plain' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `${sanitizeFilename(chat.title || 'chat')}_${(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')}.txt`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(blobUrl);
+  }
+
+  // export all
+  function exportAll(){
+    if(!chats.length) return alert('No chats to export.');
+    let content = `Server Chatbot — All Conversations Export\nGenerated: ${new Date().toLocaleString()}\n\n`;
+    for(const chat of chats){
+      content += `--- ${chat.title || 'Untitled'} (${new Date(chat.createdAt).toLocaleString()}) ---\n`;
+      for(const m of chat.messages){
+        content += `[${m.time}] ${m.sender.toUpperCase()}: ${m.text}\n`;
+      }
+      content += '\n';
+    }
+    const blob = new Blob([content], { type: 'text/plain' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = `server_chatbot_all_chats_${(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')}.txt`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(blobUrl);
+  }
+
+  function sanitizeFilename(name){ return (name||'chat').replace(/[^\w\-]+/g,'_').slice(0,50); }
+
+  // clear all local
+  function clearAllLocal(){
+    if(!confirm('Clear all local conversations? This will delete everything stored locally.')) return;
+    chats = []; currentChatId = null; saveChats(); renderChatList(); messagesEl.innerHTML=''; document.getElementById('chatMeta').textContent='No chat selected';
+  }
+
+  // search inside current chat
+  function searchCurrentChat(){
+    const q = prompt('Search current chat for:');
+    if(!q || !currentChatId) return;
+    const chat = chats.find(x=>x.id===currentChatId);
+    if(!chat) return alert('No chat loaded.');
+    const matches = chat.messages.filter(m => m.text.toLowerCase().includes(q.toLowerCase()));
+    if(!matches.length) return alert('No matches found in this chat.');
+    // show first match by scrolling to it (best-effort)
+    messagesEl.innerHTML = '';
+    for(const m of chat.messages){
+      const isMatch = m.text.toLowerCase().includes(q.toLowerCase());
+      appendMessageToDOM(m.sender, isMatch ? highlightText(m.text, q) : m.text, m.time);
+    }
+  }
+
+  function highlightText(text, q){
+    const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(esc, 'ig');
+    return escapeHtml(text).replace(re, (match)=>`<mark style="background:linear-gradient(90deg,#fff3a8,#ffd76b);padding:0 3px;border-radius:3px;color:#111;">${escapeHtml(match)}</mark>`);
+  }
+
+  // global search across all chats
+  function globalSearch(q){
+    if(!q) return;
+    const matches = [];
+    for(const c of chats){
+      for(const m of c.messages){
+        if(m.text.toLowerCase().includes(q.toLowerCase())){
+          matches.push({ chatId: c.id, chatTitle: c.title, time: m.time, snippet: m.text.slice(0,120) });
+        }
+      }
+    }
+    if(!matches.length) return alert('No global matches found.');
+    // show in a quick modal-like list (simple prompt for now)
+    let out = `Found ${matches.length} results:\n\n`;
+    for(let i=0;i<Math.min(matches.length,20);i++){
+      const it = matches[i];
+      out += `Chat: ${it.chatTitle || 'Untitled'} • ${it.time}\n${it.snippet}\n---\n`;
+    }
+    alert(out);
+  }
+
+  // send message to API
+  async function sendToApi(text){
+    if(!API_KEY || API_KEY === 'YOUR_API_KEY_HERE') {
+      // offline/demo reply fallback
+      return `Demo reply: I received "${text}". Replace API_KEY to get real responses.`;
+    }
+    const payload = {
+      contents: [{ parts: [{ text }] }]
+    };
+    const res = await fetch(API_URL, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'X-goog-api-key': API_KEY },
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok) {
+      const txt = await res.text();
+      throw new Error(`API error ${res.status}: ${txt}`);
+    }
+    const data = await res.json();
+    // careful pathing
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    // clean markdown-ish formatting
+    return reply.replace(/[*#`>-]/g, '').trim();
+  }
+
+  // UI event handlers
+  async function onSend(){
+    const text = composer.value.trim();
+    if(!text) return;
+    // ensure chat exists
+    if(!currentChatId) createNewChat(text);
+    // append user locally
+    appendMessageToDOM('user', text, nowTime());
+    saveMessageToCurrent('user', text);
+
+    // show typing indicator
+    const typingRow = document.createElement('div');
+    typingRow.className = 'message-row bot';
+    typingRow.innerHTML = `<div class="avatar bot">B</div><div class="meta-row"><div class="bubble bot"><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div><span class="time">${nowTime()}</span></div>`;
+    messagesEl.appendChild(typingRow);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    composer.value = '';
+
+    try {
+      const reply = await sendToApi(text);
+      // remove typing
+      if(typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+      appendMessageToDOM('bot', reply, nowTime());
+      saveMessageToCurrent('bot', reply);
+    } catch(err){
+      if(typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+      appendMessageToDOM('bot', '⚠️ Error: ' + err.message, nowTime());
+    }
+  }
+
+  // UI wiring
+  btnSend.addEventListener('click', onSend);
+  composer.addEventListener('keypress', (e)=>{ if(e.key==='Enter') onSend(); });
+  btnNewChat.addEventListener('click', ()=>createNewChat());
+  sidebarSearch.addEventListener('input', (e)=> renderChatList(e.target.value.trim()) );
+  btnRefresh.addEventListener('click', ()=>{ loadChats(); renderChatList(); });
+
+  // menu toggle
+  menuBtn.addEventListener('click', ()=> menuList.classList.toggle('show'));
+  document.addEventListener('click', (e)=>{ if(!menuBtn.contains(e.target) && !menuList.contains(e.target)) menuList.classList.remove('show'); });
+  menuNew.addEventListener('click', ()=>{ menuList.classList.remove('show'); createNewChat(); });
+  menuSearch.addEventListener('click', ()=>{ menuList.classList.remove('show'); searchCurrentChat(); });
+  menuToggleLibrary.addEventListener('click', ()=>{ menuList.classList.remove('show'); document.getElementById('sidebar').style.display = document.getElementById('sidebar').style.display === 'none' ? 'flex' : 'none'; });
+  menuExportAll.addEventListener('click', ()=>{ menuList.classList.remove('show'); exportAll(); });
+  menuClearAll.addEventListener('click', ()=>{ menuList.classList.remove('show'); clearAllLocal(); });
+
+  btnSearchMsg.addEventListener('click', ()=> searchCurrentChat());
+  btnExportChat.addEventListener('click', ()=> { if(currentChatId) exportChat(currentChatId); else alert('Select a conversation first.'); });
+
+  // initial bootstrap
+  loadChats();
+  if(!chats.length){
+    createNewChat('Hello — how can I help with your server today?');
+  } else {
+    renderChatList();
+    // load most recent
+    loadChat(chats.sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt))[0].id);
+  }
+
+  // small helper: when page unload, ensure chats saved (redundant)
+  window.addEventListener('beforeunload', ()=> saveChats());
+  </script>
+</body>
+</html>
